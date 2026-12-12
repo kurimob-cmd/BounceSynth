@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>BOUNCE SYNTH — Draw Lines, Play Music</title>
+<meta name="description" content="Draw glowing lines and falling balls bounce off them, playing a generative melody. Every note fits — zero dissonance. Share your stage as a URL.">
+<meta property="og:title" content="BOUNCE SYNTH — Draw Lines, Play Music">
+<meta property="og:description" content="Draw lines, balls bounce and sing. Pentatonic physics sequencer in your browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://kurimob-cmd.github.io/BounceSynth/">
+<meta name="twitter:card" content="summary">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:#0a0a0f;color:#e8f6ff;font-family:"Segoe UI",system-ui,-apple-system,sans-serif;overflow:hidden}
+  #app{display:flex;flex-direction:column;height:100dvh}
+  header{display:flex;align-items:center;gap:10px;padding:8px 12px 4px}
+  h1{font-size:17px;letter-spacing:3px;font-weight:800;color:#7df9ff;text-shadow:0 0 12px rgba(0,229,255,.8)}
+  h1 span{color:#ff5ce1;text-shadow:0 0 12px rgba(255,60,210,.8)}
+  #hint{font-size:11px;color:#8fa8c8;letter-spacing:1px}
+  #stage{flex:1;position:relative;min-height:0}
+  canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:crosshair}
+  #tapHint{position:absolute;left:50%;top:16%;transform:translateX(-50%);padding:8px 18px;border:1px solid rgba(125,249,255,.6);border-radius:999px;color:#bffcff;font-size:13px;letter-spacing:2px;background:rgba(10,10,20,.55);pointer-events:none;animation:pulse 1.6s ease-in-out infinite;white-space:nowrap}
+  @keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+  #bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:rgba(16,16,30,.85);border-top:1px solid rgba(125,249,255,.18)}
+  .grp{display:flex;align-items:center;gap:4px}
+  .lbl{font-size:10px;letter-spacing:1.5px;color:#8fa8c8;margin-right:2px}
+  button{background:#14142a;color:#cfe9ff;border:1px solid rgba(125,249,255,.35);border-radius:8px;padding:7px 10px;font-size:11px;font-weight:700;letter-spacing:1px;cursor:pointer}
+  button:active{transform:scale(.96)}
+  button.on{background:#0e3a4a;color:#7df9ff;border-color:#7df9ff;box-shadow:0 0 10px rgba(0,229,255,.45)}
+  button.boost.on{background:#4a0e38;color:#ff8ae8;border-color:#ff5ce1;box-shadow:0 0 10px rgba(255,60,210,.45)}
+  button.pass.on{background:#0e3a22;color:#7dffb0;border-color:#3dff8e;box-shadow:0 0 10px rgba(60,255,140,.4)}
+  button.erase.on{background:#4a2a0e;color:#ffc37d;border-color:#ffa53d;box-shadow:0 0 10px rgba(255,165,61,.4)}
+  select{background:#14142a;color:#cfe9ff;border:1px solid rgba(125,249,255,.35);border-radius:8px;padding:7px 6px;font-size:11px;font-weight:700;letter-spacing:1px}
+  input[type=range]{width:76px;accent-color:#00e5ff}
+  .val{font-size:11px;color:#7df9ff;min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
+  #shareBtn{background:#0e3a4a;color:#7df9ff;border-color:#7df9ff}
+  #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(16px);background:rgba(14,40,56,.95);color:#bffcff;border:1px solid rgba(125,249,255,.6);padding:9px 18px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:9;white-space:nowrap}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>BOUNCE <span>SYNTH</span></h1>
+    <div id="hint">DRAW LINES · BALLS SING</div>
+  </header>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="tapHint">▶ TAP FOR SOUND</div>
+  </div>
+  <div id="bar">
+    <div class="grp">
+      <button id="tNormal" class="on">NORMAL</button>
+      <button id="tBoost" class="boost">BOOST</button>
+      <button id="tPass" class="pass">PASS</button>
+      <button id="eraseBtn" class="erase">ERASE</button>
+      <button id="clearBtn">CLEAR</button>
+    </div>
+    <div class="grp">
+      <span class="lbl">SCALE</span>
+      <select id="scaleSel">
+        <option value="0">Pentatonic</option>
+        <option value="1">Dreamy</option>
+        <option value="2">Japanese</option>
+        <option value="3">Minor</option>
+      </select>
+    </div>
+    <div class="grp">
+      <span class="lbl">BPM</span>
+      <input type="range" id="bpm" min="60" max="140" value="96">
+      <span class="val" id="bpmVal">96</span>
+    </div>
+    <div class="grp">
+      <span class="lbl">GRAVITY</span>
+      <input type="range" id="grav" min="15" max="160" value="70">
+      <span class="val" id="gravVal">70</span>
+    </div>
+    <div class="grp">
+      <button id="soundBtn">SOUND ON</button>
+      <button id="shareBtn">SHARE</button>
+      <button id="xBtn">𝕏 POST</button>
+    </div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const cv=document.getElementById("cv"),ctx=cv.getContext("2d");
+const stage=document.getElementById("stage");
+let W=0,H=0,DPR=1;
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  W=stage.clientWidth;H=stage.clientHeight;
+  cv.width=W*DPR;cv.height=H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener("resize",resize);resize();
+
+// ---------- state ----------
+const MAX_LINES=30;
+const SCALES=[
+  {name:"Pentatonic",steps:[0,2,4,7,9]},
+  {name:"Dreamy",steps:[0,2,4,6,7,9,11]},
+  {name:"Japanese",steps:[0,2,3,7,8]},
+  {name:"Minor",steps:[0,2,3,5,7,8,10]},
+];
+const NOTE_NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const TYPE_COLORS=["#22e6ff","#ff3cd2","rgba(61,255,142,0.55)"];
+const TYPE_GLOW=["rgba(0,229,255,","rgba(255,60,210,","rgba(61,255,142,"];
+let lines=[];           // {x1,y1,x2,y2,type,vib,flash} coords normalized 0..1
+let balls=[];           // {x,y,vx,vy,r,trail[],cool:Map,hue}
+let ripples=[];         // {x,y,r,a,color}
+let emitterX=0.5;       // normalized
+let scaleIdx=0,bpm=96,gravity=700;
+let curType=0,eraseMode=false,soundOn=true;
+let drawing=null;       // {x1,y1,x2,y2} normalized
+let dragEmitter=false;
+let lastTap={t:0,x:0,y:0};
+
+function preset(){
+  lines=[
+    {x1:0.18,y1:0.28,x2:0.62,y2:0.38,type:0,vib:0,flash:0},
+    {x1:0.82,y1:0.52,x2:0.44,y2:0.64,type:1,vib:0,flash:0},
+    {x1:0.16,y1:0.78,x2:0.60,y2:0.70,type:2,vib:0,flash:0},
+  ];
+  emitterX=0.5;
+}
+
+// ---------- pitch ----------
+function lineLenPx(l){return Math.hypot((l.x2-l.x1)*W,(l.y2-l.y1)*H);}
+function pitchOf(l){
+  const steps=SCALES[scaleIdx].steps;
+  const total=steps.length*3;                       // 3 octaves
+  const t=Math.min(1,Math.max(0,(lineLenPx(l)-36)/400));
+  const deg=Math.round((1-t)*(total-1));            // short = high
+  const midi=48+Math.floor(deg/steps.length)*12+steps[deg%steps.length]; // root C3
+  return {midi,freq:440*Math.pow(2,(midi-69)/12),
+          name:NOTE_NAMES[midi%12]+(Math.floor(midi/12)-1)};
+}
+
+// ---------- audio ----------
+let AC=null,master=null,delaySend=null,verbSend=null;
+function initAudio(){
+  if(AC){if(AC.state==="suspended")AC.resume();return;}
+  AC=new (window.AudioContext||window.webkitAudioContext)();
+  const comp=AC.createDynamicsCompressor();
+  comp.threshold.value=-16;comp.ratio.value=6;
+  comp.connect(AC.destination);
+  master=AC.createGain();master.gain.value=0.9;master.connect(comp);
+  // ping-pong delay
+  const dL=AC.createDelay(2),dR=AC.createDelay(2);
+  const fbL=AC.createGain(),fbR=AC.createGain();
+  const wet=AC.createGain();wet.gain.value=0.34;
+  const merge=AC.createChannelMerger(2);
+  delaySend=AC.createGain();delaySend.gain.value=0.5;
+  const split=AC.createChannelSplitter(2);
+  delaySend.connect(split);
+  split.connect(dL,0);split.connect(dR,1);
+  dL.connect(fbL);fbL.connect(dR);dR.connect(fbR);fbR.connect(dL);
+  fbL.gain.value=fbR.gain.value=0.42;
+  dL.connect(merge,0,0);dR.connect(merge,0,1);
+  merge.connect(wet);wet.connect(master);
+  AC.__dL=dL;AC.__dR=dR;updateDelayTime();
+  // generated impulse reverb
+  const conv=AC.createConvolver();
+  const dur=2.8,rate=AC.sampleRate,len=Math.floor(rate*dur);
+  const ir=AC.createBuffer(2,len,rate);
+  for(let ch=0;ch<2;ch++){
+    const d=ir.getChannelData(ch);
+    for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6);
+  }
+  conv.buffer=ir;
+  const vWet=AC.createGain();vWet.gain.value=0.5;
+  verbSend=AC.createGain();verbSend.gain.value=0.65;
+  verbSend.connect(conv);conv.connect(vWet);vWet.connect(master);
+  document.getElementById("tapHint").style.display="none";
+}
+function updateDelayTime(){
+  if(!AC)return;
+  // dotted-eighth ping-pong, tempo synced
+  const t=(60/bpm)*0.75;
+  if(AC.__dL){AC.__dL.delayTime.value=t;AC.__dR.delayTime.value=t*0.5;}
+}
+function voice(freq,type,vel,pan){
+  if(!AC||!soundOn)return;
+  const t=AC.currentTime;
+  const out=AC.createGain();out.gain.value=1;
+  let dest=out;
+  if(AC.createStereoPanner){const p=AC.createStereoPanner();p.pan.value=Math.max(-0.8,Math.min(0.8,pan));out.connect(p);dest=p;}
+  dest.connect(master);dest.connect(delaySend);dest.connect(verbSend);
+  const g=AC.createGain();g.connect(out);
+  if(type===0){ // music box: sine + harmonics
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.5*vel,t+0.005);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+1.4);
+    [[1,1],[2,0.35],[3,0.12],[4.02,0.05]].forEach(([m,a])=>{
+      const o=AC.createOscillator();o.type="sine";o.frequency.value=freq*m;
+      const og=AC.createGain();og.gain.value=a;
+      o.connect(og);og.connect(g);o.start(t);o.stop(t+1.5);
+    });
+  }else if(type===1){ // pluck
+    const f=AC.createBiquadFilter();f.type="lowpass";f.Q.value=4;
+    f.frequency.setValueAtTime(Math.min(9000,freq*10),t);
+    f.frequency.exponentialRampToValueAtTime(freq*1.5,t+0.28);
+    f.connect(g);
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.55*vel,t+0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+0.55);
+    const o=AC.createOscillator();o.type="triangle";o.frequency.value=freq;
+    const o2=AC.createOscillator();o2.type="square";o2.frequency.value=freq;
+    const g2=AC.createGain();g2.gain.value=0.25;
+    o.connect(f);o2.connect(g2);g2.connect(f);
+    o.start(t);o.stop(t+0.6);o2.start(t);o2.stop(t+0.6);
+  }else{ // pad chord (root + fifth, detuned)
+    g.gain.setValueAtTime(0.0001,t);
+    g.gain.exponentialRampToValueAtTime(0.22*vel,t+0.25);
+    g.gain.exponentialRampToValueAtTime(0.0001,t+2.6);
+    [1,1.5,2].forEach((m,i)=>{
+      [-6,6].forEach(det=>{
+        const o=AC.createOscillator();o.type="sine";o.frequency.value=freq*m;o.detune.value=det;
+        const og=AC.createGain();og.gain.value=i===0?0.7:0.35;
+        o.connect(og);og.connect(g);o.start(t);o.stop(t+2.7);
+      });
+    });
+  }
+}
+
+// ---------- physics ----------
+function spawnBall(){
+  if(balls.length>42)balls.shift();
+  balls.push({x:emitterX*W,y:26,vx:0,vy:60,r:7,trail:[],cool:new Map(),
+              hue:185+Math.random()*140});
+}
+let dropAcc=0;
+function step(dt){
+  dropAcc+=dt;
+  const interval=30/bpm; // eighth notes
+  while(dropAcc>=interval){dropAcc-=interval;spawnBall();}
+  const sub=3,sdt=dt/sub;
+  for(let s=0;s<sub;s++){
+    for(const b of balls){
+      b.vy+=gravity*sdt;
+      const px=b.x,py=b.y;
+      b.x+=b.vx*sdt;b.y+=b.vy*sdt;
+      // walls
+      if(b.x<b.r){b.x=b.r;b.vx=Math.abs(b.vx)*0.9;}
+      if(b.x>W-b.r){b.x=W-b.r;b.vx=-Math.abs(b.vx)*0.9;}
+      for(let i=0;i<lines.length;i++){
+        const l=lines[i];
+        const ax=l.x1*W,ay=l.y1*H,bx=l.x2*W,by=l.y2*H;
+        const dx=bx-ax,dy=by-ay,len2=dx*dx+dy*dy||1;
+        let tt=((b.x-ax)*dx+(b.y-ay)*dy)/len2;tt=Math.max(0,Math.min(1,tt));
+        const cx=ax+dx*tt,cy=ay+dy*tt;
+        const ddx=b.x-cx,ddy=b.y-cy;
+        const dist=Math.hypot(ddx,ddy);
+        const now=performance.now();
+        const last=b.cool.get(i)||0;
+        if(l.type===2){
+          // PASS: trigger on crossing the segment
+          const sidePrev=(px-ax)*dy-(py-ay)*dx;
+          const sideNow=(b.x-ax)*dy-(b.y-ay)*dx;
+          if(sidePrev!==0&&Math.sign(sidePrev)!==Math.sign(sideNow)&&tt>0&&tt<1&&now-last>350){
+            b.cool.set(i,now);hit(l,cx,cy,0.7,b);
+          }
+          continue;
+        }
+        if(dist<b.r&&dist>0.0001){
+          const nx=ddx/dist,ny=ddy/dist;
+          const vn=b.vx*nx+b.vy*ny;
+          if(vn<0){
+            const e=l.type===1?1.18:0.94;
+            b.vx-=(1+e)*vn*nx;b.vy-=(1+e)*vn*ny;
+            if(l.type===1){ // trampoline boost
+              const sp=Math.hypot(b.vx,b.vy),min=430;
+              if(sp<min){b.vx*=min/(sp||1);b.vy*=min/(sp||1);}
+              b.vx+=nx*60;b.vy+=ny*60;
+            }
+            b.x=cx+nx*(b.r+0.5);b.y=cy+ny*(b.r+0.5);
+            if(now-last>90&&Math.abs(vn)>60){
+              b.cool.set(i,now);
+              hit(l,cx,cy,Math.min(1,Math.abs(vn)/520),b);
+            }
+          }
+        }
+      }
+    }
+  }
+  balls=balls.filter(b=>b.y<H+40);
+  for(const b of balls){
+    b.trail.push({x:b.x,y:b.y});
+    if(b.trail.length>16)b.trail.shift();
+  }
+  for(const l of lines){l.vib*=Math.pow(0.02,dt);l.flash*=Math.pow(0.005,dt);}
+  for(const r of ripples){r.r+=150*dt;r.a-=1.8*dt;}
+  ripples=ripples.filter(r=>r.a>0);
+}
+function hit(l,x,y,vel,b){
+  const p=pitchOf(l);
+  voice(p.freq,l.type,0.25+0.75*vel,(x/W)*2-1);
+  l.vib=1;l.flash=1;
+  ripples.push({x,y,r:6,a:0.85,color:TYPE_GLOW[l.type]});
+  b.hue=l.type===1?315:l.type===2?145:190;
+}
+
+// ---------- drawing ----------
+function drawLine(l,preview){
+  const ax=l.x1*W,ay=l.y1*H,bx=l.x2*W,by=l.y2*H;
+  const dx=bx-ax,dy=by-ay,len=Math.hypot(dx,dy)||1;
+  const nx=-dy/len,ny=dx/len;
+  const t=performance.now()/1000;
+  ctx.save();
+  ctx.lineCap="round";
+  ctx.shadowColor=TYPE_COLORS[l.type];
+  ctx.shadowBlur=preview?8:12+(l.flash||0)*26;
+  ctx.strokeStyle=TYPE_COLORS[l.type];
+  ctx.globalAlpha=l.type===2?0.75:0.95;
+  ctx.lineWidth=preview?3:4+(l.flash||0)*2;
+  ctx.beginPath();
+  const seg=24;
+  for(let i=0;i<=seg;i++){
+    const u=i/seg;
+    const vib=(l.vib||0)*5*Math.sin(u*Math.PI)*Math.sin(t*70);
+    const x=ax+dx*u+nx*vib,y=ay+dy*u+ny*vib;
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+  ctx.shadowBlur=0;
+  ctx.fillStyle="#fff";
+  [[ax,ay],[bx,by]].forEach(([x,y])=>{ctx.beginPath();ctx.arc(x,y,3.4,0,7);ctx.fill();});
+  if(preview){
+    const p=pitchOf(l);
+    ctx.font="bold 15px system-ui";ctx.textAlign="center";
+    ctx.fillStyle="#ffffff";
+    ctx.shadowColor=TYPE_COLORS[l.type];ctx.shadowBlur=10;
+    ctx.fillText(p.name,(ax+bx)/2,(ay+by)/2-14);
+  }
+  ctx.restore();
+}
+function draw(){
+  ctx.fillStyle="#0a0a0f";ctx.fillRect(0,0,W,H);
+  // faint dot grid
+  ctx.fillStyle="rgba(120,180,255,0.10)";
+  const gap=44;
+  for(let x=gap/2;x<W;x+=gap)for(let y=gap/2;y<H;y+=gap){
+    ctx.beginPath();ctx.arc(x,y,1.3,0,7);ctx.fill();
+  }
+  for(const l of lines)drawLine(l,false);
+  if(drawing)drawLine({...drawing,type:curType,vib:0,flash:0},true);
+  for(const r of ripples){
+    ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,7);
+    ctx.strokeStyle=r.color+(r.a*0.8)+")";ctx.lineWidth=2;ctx.stroke();
+  }
+  for(const b of balls){
+    for(let i=0;i<b.trail.length;i++){
+      const p=b.trail[i],u=i/b.trail.length;
+      ctx.beginPath();ctx.arc(p.x,p.y,b.r*u*0.85,0,7);
+      ctx.fillStyle=`hsla(${b.hue},100%,70%,${u*0.30})`;ctx.fill();
+    }
+    const grad=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,b.r*2.6);
+    grad.addColorStop(0,"rgba(255,255,255,0.95)");
+    grad.addColorStop(0.35,`hsla(${b.hue},100%,72%,0.9)`);
+    grad.addColorStop(1,`hsla(${b.hue},100%,60%,0)`);
+    ctx.fillStyle=grad;
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r*2.6,0,7);ctx.fill();
+    ctx.fillStyle="#fff";
+    ctx.beginPath();ctx.arc(b.x,b.y,b.r*0.62,0,7);ctx.fill();
+  }
+  // emitter
+  const ex=emitterX*W;
+  ctx.save();
+  ctx.shadowColor="#7df9ff";ctx.shadowBlur=16;
+  ctx.fillStyle="#dffbff";
+  ctx.beginPath();
+  ctx.moveTo(ex-13,4);ctx.lineTo(ex+13,4);ctx.lineTo(ex,24);ctx.closePath();ctx.fill();
+  ctx.restore();
+  ctx.fillStyle="rgba(125,249,255,0.20)";
+  ctx.fillRect(ex-1,24,2,26);
+}
+let lastT=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
+  step(dt);draw();
+  requestAnimationFrame(loop);
+}
+
+// ---------- interaction ----------
+function pos(e){
+  const r=cv.getBoundingClientRect();
+  return {x:(e.clientX-r.left)/W,y:(e.clientY-r.top)/H,
+          px:e.clientX-r.left,py:e.clientY-r.top};
+}
+function nearestLine(p,maxDist){
+  let best=-1,bd=maxDist;
+  lines.forEach((l,i)=>{
+    const ax=l.x1*W,ay=l.y1*H,bx=l.x2*W,by=l.y2*H;
+    const dx=bx-ax,dy=by-ay,len2=dx*dx+dy*dy||1;
+    let t=((p.px-ax)*dx+(p.py-ay)*dy)/len2;t=Math.max(0,Math.min(1,t));
+    const d=Math.hypot(p.px-(ax+dx*t),p.py-(ay+dy*t));
+    if(d<bd){bd=d;best=i;}
+  });
+  return best;
+}
+cv.addEventListener("pointerdown",e=>{
+  initAudio();
+  cv.setPointerCapture(e.pointerId);
+  const p=pos(e);
+  if(p.py<44&&Math.abs(p.px-emitterX*W)<46){dragEmitter=true;return;}
+  const now=performance.now();
+  const isDouble=now-lastTap.t<340&&Math.hypot(p.px-lastTap.x,p.py-lastTap.y)<34;
+  lastTap={t:now,x:p.px,y:p.py};
+  if(eraseMode||isDouble){
+    const i=nearestLine(p,30);
+    if(i>=0){lines.splice(i,1);toast("Line erased");updateHash();}
+    drawing=null;return;
+  }
+  if(lines.length>=MAX_LINES){toast("Max "+MAX_LINES+" lines");return;}
+  drawing={x1:p.x,y1:p.y,x2:p.x,y2:p.y};
+});
+cv.addEventListener("pointermove",e=>{
+  const p=pos(e);
+  if(dragEmitter){emitterX=Math.max(0.03,Math.min(0.97,p.x));return;}
+  if(drawing){drawing.x2=p.x;drawing.y2=p.y;}
+});
+cv.addEventListener("pointerup",e=>{
+  if(dragEmitter){dragEmitter=false;updateHash();return;}
+  if(!drawing)return;
+  const l={...drawing,type:curType,vib:0,flash:0};
+  drawing=null;
+  if(lineLenPx(l)<26)return; // too short: tap, not a line
+  lines.push(l);
+  const p=pitchOf(l);
+  voice(p.freq,l.type,0.8,(l.x1+l.x2)-1);
+  l.vib=1;l.flash=1;
+  updateHash();
+});
+cv.addEventListener("contextmenu",e=>{
+  e.preventDefault();
+  const i=nearestLine(pos(e),30);
+  if(i>=0){lines.splice(i,1);toast("Line erased");updateHash();}
+});
+
+// ---------- UI ----------
+const typeBtns=[document.getElementById("tNormal"),document.getElementById("tBoost"),document.getElementById("tPass")];
+typeBtns.forEach((b,i)=>b.addEventListener("click",()=>{
+  initAudio();curType=i;eraseMode=false;
+  typeBtns.forEach((x,j)=>x.classList.toggle("on",i===j));
+  document.getElementById("eraseBtn").classList.remove("on");
+}));
+document.getElementById("eraseBtn").addEventListener("click",e=>{
+  initAudio();eraseMode=!eraseMode;
+  e.currentTarget.classList.toggle("on",eraseMode);
+  if(eraseMode)typeBtns.forEach(x=>x.classList.remove("on"));
+  else typeBtns[curType].classList.add("on");
+});
+document.getElementById("clearBtn").addEventListener("click",()=>{
+  initAudio();lines=[];updateHash();toast("Cleared — draw your own");
+});
+document.getElementById("scaleSel").addEventListener("change",e=>{
+  initAudio();scaleIdx=+e.target.value;updateHash();
+  toast("Scale: "+SCALES[scaleIdx].name);
+});
+document.getElementById("bpm").addEventListener("input",e=>{
+  bpm=+e.target.value;document.getElementById("bpmVal").textContent=bpm;updateDelayTime();updateHash();
+});
+document.getElementById("grav").addEventListener("input",e=>{
+  const v=+e.target.value;gravity=v*10;
+  document.getElementById("gravVal").textContent=v;updateHash();
+});
+document.getElementById("soundBtn").addEventListener("click",e=>{
+  initAudio();soundOn=!soundOn;
+  e.currentTarget.textContent=soundOn?"SOUND ON":"SOUND OFF";
+});
+function toast(msg){
+  const t=document.getElementById("toast");
+  t.textContent=msg;t.classList.add("show");
+  clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),2200);
+}
+
+// ---------- share URL ----------
+const SHARE_BASE=/(^|\.)itch\.(io|zone)$/.test(location.hostname)?"https://kurimob-cmd.github.io/BounceSynth/":location.origin+location.pathname;/* itch iframe: share links point to GitHub Pages */
+function q(v){return Math.max(0,Math.min(1000,Math.round(v*1000)));}
+function stateToHash(){
+  const bytes=[1,scaleIdx,bpm,Math.round(gravity/10),
+               (q(emitterX)>>8)&255,q(emitterX)&255,lines.length];
+  for(const l of lines){
+    for(const v of [l.x1,l.y1,l.x2,l.y2]){bytes.push((q(v)>>8)&255,q(v)&255);}
+    bytes.push(l.type);
+  }
+  let bin="";bytes.forEach(b=>bin+=String.fromCharCode(b));
+  return "s="+btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function hashToState(h){
+  try{
+    const m=h.match(/s=([A-Za-z0-9_-]+)/);if(!m)return false;
+    const bin=atob(m[1].replace(/-/g,"+").replace(/_/g,"/"));
+    const b=[...bin].map(c=>c.charCodeAt(0));
+    if(b[0]!==1)return false;
+    scaleIdx=Math.min(3,b[1]);bpm=Math.max(60,Math.min(140,b[2]));
+    gravity=Math.max(150,Math.min(1600,b[3]*10));
+    emitterX=((b[4]<<8)|b[5])/1000;
+    const n=Math.min(MAX_LINES,b[6]);lines=[];
+    let o=7;
+    for(let i=0;i<n;i++){
+      const v=[];
+      for(let k=0;k<4;k++){v.push(((b[o]<<8)|b[o+1])/1000);o+=2;}
+      lines.push({x1:v[0],y1:v[1],x2:v[2],y2:v[3],type:Math.min(2,b[o++]),vib:0,flash:0});
+    }
+    return true;
+  }catch(e){return false;}
+}
+function shareUrl(){return SHARE_BASE+"#"+stateToHash();}
+function updateHash(){
+  history.replaceState(null,"","#"+stateToHash());
+}
+document.getElementById("shareBtn").addEventListener("click",async()=>{
+  initAudio();updateHash();
+  const url=shareUrl();
+  try{await navigator.clipboard.writeText(url);toast("Link copied — your stage is in it");}
+  catch(e){toast(url);}
+});
+document.getElementById("xBtn").addEventListener("click",()=>{
+  initAudio();updateHash();
+  const text="I drew lines and the balls started singing 🎵 BOUNCE SYNTH — every note fits, zero dissonance.";
+  window.open("https://twitter.com/intent/tweet?text="+encodeURIComponent(text)+"&url="+encodeURIComponent(shareUrl()),"_blank");
+});
+
+// ---------- init ----------
+if(!hashToState(location.hash))preset();
+document.getElementById("scaleSel").value=scaleIdx;
+document.getElementById("bpm").value=bpm;
+document.getElementById("bpmVal").textContent=bpm;
+document.getElementById("grav").value=Math.round(gravity/10);
+document.getElementById("gravVal").textContent=Math.round(gravity/10);
+requestAnimationFrame(loop);
+
+// test hooks
+window.__bounce={get lines(){return lines},get balls(){return balls},
+  pitchOf,stateToHash,hashToState,shareUrl,spawnBall,step,
+  setLines(v){lines=v},get scaleIdx(){return scaleIdx}};
+</script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "6eab04615e0d4e8c944a2d7a89e90d4f"}'></script><!-- End Cloudflare Web Analytics -->
+</body>
+</html>

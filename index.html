@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>BOUNCE SYNTH — Draw Lines, Play Music</title>
 <meta name="description" content="Draw glowing lines and falling balls bounce off them, playing a generative melody. Every note fits — zero dissonance. Share your stage as a URL.">
 <meta property="og:title" content="BOUNCE SYNTH — Draw Lines, Play Music">
@@ -37,6 +37,15 @@
   #shareBtn{background:#0e3a4a;color:#7df9ff;border-color:#7df9ff}
   #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%) translateY(16px);background:rgba(14,40,56,.95);color:#bffcff;border:1px solid rgba(125,249,255,.6);padding:9px 18px;border-radius:999px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;z-index:9;white-space:nowrap}
   #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+#bar{gap:8px}
+.grp{gap:8px}
+#bar button,#bar select{min-height:44px;font-size:12px}
+#bar input[type=range]{min-height:44px}
+.lbl{font-size:11.5px;color:#a8c4e0}
+#hint{font-size:12px;color:#a8c4e0}
+.val{font-size:12px}
+:focus-visible{outline:3px solid #7df9ff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -46,19 +55,19 @@
     <div id="hint">DRAW LINES · BALLS SING</div>
   </header>
   <div id="stage">
-    <canvas id="cv"></canvas>
+    <canvas id="cv" role="img" aria-label="Bounce synth stage: draw lines and balls bounce off them playing notes"></canvas>
     <div id="tapHint">▶ TAP FOR SOUND</div>
   </div>
   <div id="bar">
     <div class="grp">
-      <button id="tNormal" class="on">NORMAL</button>
-      <button id="tBoost" class="boost">BOOST</button>
-      <button id="tPass" class="pass">PASS</button>
-      <button id="eraseBtn" class="erase">ERASE</button>
+      <button id="tNormal" class="on" aria-pressed="true">NORMAL</button>
+      <button id="tBoost" class="boost" aria-pressed="false">BOOST</button>
+      <button id="tPass" class="pass" aria-pressed="false">PASS</button>
+      <button id="eraseBtn" class="erase" aria-pressed="false">ERASE</button>
       <button id="clearBtn">CLEAR</button>
     </div>
     <div class="grp">
-      <span class="lbl">SCALE</span>
+      <label class="lbl" for="scaleSel">SCALE</label>
       <select id="scaleSel">
         <option value="0">Pentatonic</option>
         <option value="1">Dreamy</option>
@@ -67,23 +76,23 @@
       </select>
     </div>
     <div class="grp">
-      <span class="lbl">BPM</span>
+      <label class="lbl" for="bpm">BPM</label>
       <input type="range" id="bpm" min="60" max="140" value="96">
       <span class="val" id="bpmVal">96</span>
     </div>
     <div class="grp">
-      <span class="lbl">GRAVITY</span>
+      <label class="lbl" for="grav">GRAVITY</label>
       <input type="range" id="grav" min="15" max="160" value="70">
       <span class="val" id="gravVal">70</span>
     </div>
     <div class="grp">
-      <button id="soundBtn">SOUND ON</button>
+      <button id="soundBtn" aria-pressed="true">SOUND ON</button>
       <button id="shareBtn">SHARE</button>
       <button id="xBtn">𝕏 POST</button>
     </div>
   </div>
 </div>
-<div id="toast"></div>
+<div id="toast" aria-live="polite"></div>
 
 <script>
 "use strict";
@@ -502,14 +511,15 @@ cv.addEventListener("contextmenu",e=>{
 const typeBtns=[document.getElementById("tNormal"),document.getElementById("tBoost"),document.getElementById("tPass")];
 typeBtns.forEach((b,i)=>b.addEventListener("click",()=>{
   initAudio();curType=i;eraseMode=false;
-  typeBtns.forEach((x,j)=>x.classList.toggle("on",i===j));
-  document.getElementById("eraseBtn").classList.remove("on");
+  typeBtns.forEach((x,j)=>{x.classList.toggle("on",i===j);x.setAttribute("aria-pressed",i===j)});
+  document.getElementById("eraseBtn").classList.remove("on");document.getElementById("eraseBtn").setAttribute("aria-pressed","false");
 }));
 document.getElementById("eraseBtn").addEventListener("click",e=>{
   initAudio();eraseMode=!eraseMode;
   e.currentTarget.classList.toggle("on",eraseMode);
-  if(eraseMode)typeBtns.forEach(x=>x.classList.remove("on"));
-  else typeBtns[curType].classList.add("on");
+  e.currentTarget.setAttribute("aria-pressed",eraseMode);
+  if(eraseMode)typeBtns.forEach(x=>{x.classList.remove("on");x.setAttribute("aria-pressed","false")});
+  else{typeBtns[curType].classList.add("on");typeBtns[curType].setAttribute("aria-pressed","true")}
 });
 document.getElementById("clearBtn").addEventListener("click",()=>{
   initAudio();lines=[];updateHash();toast("Cleared — draw your own");
@@ -527,7 +537,7 @@ document.getElementById("grav").addEventListener("input",e=>{
 });
 document.getElementById("soundBtn").addEventListener("click",e=>{
   initAudio();soundOn=!soundOn;
-  e.currentTarget.textContent=soundOn?"SOUND ON":"SOUND OFF";
+  e.currentTarget.textContent=soundOn?"SOUND ON":"SOUND OFF";e.currentTarget.setAttribute("aria-pressed",soundOn);
 });
 function toast(msg){
   const t=document.getElementById("toast");
